@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Home">
+  <main class="mondrian-container">
+    <h1 class="sr-only">Mondrian - Personal Website</h1>
+
+    <!-- Placeholder for Mondrian Grid (Phase 2) -->
+    <div class="placeholder">
+      <p>Mondrian Grid Coming Soon</p>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .mondrian-container {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--mondrian-black);
+  }
+
+  .placeholder {
+    background-color: var(--mondrian-white);
+    padding: var(--space-8);
+    font-family: var(--font-heading);
+    font-size: var(--text-2xl);
+    color: var(--mondrian-black);
+  }
+</style>

@@ -1,0 +1,12 @@
+{
+  "name": "mondrian",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal website with Mondrian-inspired design",
+  "scripts": {
+    "dev": "cd astro && npm run dev",
+    "build": "bash scripts/build.sh",
+    "preview": "cd astro && npm run preview"
+  },
+  "keywords": ["personal-website", "mondrian", "astro"]
+}
