@@ -6,7 +6,8 @@
   --mondrian-blue: #1E88E5;
   --mondrian-yellow: #FDD835;
   --mondrian-white: #FAFAFA;
-  --mondrian-black: #212121;
+  --mondrian-black: #1a1a1a;      /* Black fill tiles - true black */
+  --mondrian-grid: #2d2d2d;       /* Grid lines - slightly grayer */
   --mondrian-gray: #424242;
 
   /* Hover state variations */

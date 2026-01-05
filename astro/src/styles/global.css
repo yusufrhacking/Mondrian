@@ -21,7 +21,7 @@ body {
   font-size: var(--text-base);
   line-height: 1.6;
   color: var(--mondrian-black);
-  background-color: var(--mondrian-black);
+  background-color: var(--mondrian-grid);  /* Grid lines color */
   min-height: 100vh;
 }
 

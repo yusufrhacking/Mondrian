@@ -1,0 +1,447 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Mondrian Generator" description="Generate unique Mondrian-style compositions">
+  <main class="generator-page">
+    <header class="generator-header">
+      <h1>Mondrian Generator</h1>
+      <p>Generate unique compositions following Neo-Plasticism principles</p>
+    </header>
+
+    <div class="generator-controls">
+      <button id="regenerate" class="btn-regenerate">
+        Regenerate
+      </button>
+      <button id="copy-config" class="btn-secondary">
+        Copy Config
+      </button>
+    </div>
+
+    <div class="preview-container">
+      <!-- Desktop Preview -->
+      <div class="preview preview--desktop">
+        <h2 class="preview__label">Desktop (24×16)</h2>
+        <div class="mondrian-preview" id="desktop-grid"></div>
+      </div>
+
+      <!-- Mobile Preview -->
+      <div class="preview preview--mobile">
+        <h2 class="preview__label">Mobile (12×12)</h2>
+        <div class="mondrian-preview mondrian-preview--mobile" id="mobile-grid"></div>
+      </div>
+    </div>
+
+    <!-- Config Output -->
+    <div class="config-output">
+      <h2>Tile Configuration</h2>
+      <pre id="config-code"><code></code></pre>
+    </div>
+
+    <a href="/" class="back-link">← Back to Home</a>
+  </main>
+</BaseLayout>
+
+<script is:inline>
+  // =============================================
+  // MONDRIAN GENERATOR - Inline for client-side
+  // =============================================
+
+  // Seeded random for reproducibility
+  class SeededRandom {
+    constructor(seed) {
+      this.seed = seed;
+    }
+    next() {
+      this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff;
+      return this.seed / 0x7fffffff;
+    }
+    nextInt(min, max) {
+      return Math.floor(this.next() * (max - min + 1)) + min;
+    }
+  }
+
+  // Color picker - heavily weighted toward white
+  function pickColor(rng, areaRatio, totalTiles) {
+    const roll = rng.next();
+
+    // Large tiles (>6% of area) - moderate chance of primary color
+    if (areaRatio > 0.06) {
+      if (roll < 0.15) return 'red';
+      if (roll < 0.28) return 'blue';
+      if (roll < 0.38) return 'yellow';
+      if (roll < 0.42) return 'black';
+      return 'white';
+    }
+    // Medium tiles (2-6%) - lower chance
+    else if (areaRatio > 0.02) {
+      if (roll < 0.06) return 'red';
+      if (roll < 0.12) return 'blue';
+      if (roll < 0.18) return 'yellow';
+      if (roll < 0.22) return 'black';
+      return 'white';
+    }
+    // Small tiles - mostly white
+    else {
+      if (roll < 0.03) return 'red';
+      if (roll < 0.06) return 'blue';
+      if (roll < 0.10) return 'yellow';
+      if (roll < 0.14) return 'black';
+      return 'white';
+    }
+  }
+
+  // Recursive subdivision - creates complex Mondrian patterns
+  function subdivide(rng, x, y, width, height, depth, maxDepth, totalArea, tiles) {
+    const area = width * height;
+    const areaRatio = area / totalArea;
+    const minDim = Math.min(width, height);
+
+    // Probability of stopping increases with depth, decreases with area
+    // This creates more subdivisions (complexity)
+    const stopProb = Math.max(0, (depth / maxDepth) * 0.6 - areaRatio * 2);
+
+    // Stop conditions
+    if (depth >= maxDepth || minDim < 2 || (depth > 3 && rng.next() < stopProb)) {
+      tiles.push({
+        id: `tile-${tiles.length}`,
+        color: pickColor(rng, areaRatio, tiles.length),
+        x, y, width, height,
+        gridColumn: `${x + 1} / ${x + width + 1}`,
+        gridRow: `${y + 1} / ${y + height + 1}`,
+      });
+      return;
+    }
+
+    // Decide split direction - prefer splitting longer dimension
+    let splitHorizontal;
+    if (width > height * 1.5) {
+      splitHorizontal = true;
+    } else if (height > width * 1.5) {
+      splitHorizontal = false;
+    } else {
+      splitHorizontal = rng.next() < 0.5;
+    }
+
+    // Try to split
+    if (splitHorizontal && width >= 3) {
+      // Split vertically (left/right)
+      const minSplit = Math.max(1, Math.floor(width * 0.15));
+      const maxSplit = Math.min(width - 1, Math.ceil(width * 0.85));
+
+      if (minSplit < maxSplit) {
+        const splitAt = rng.nextInt(minSplit, maxSplit);
+        subdivide(rng, x, y, splitAt, height, depth + 1, maxDepth, totalArea, tiles);
+        subdivide(rng, x + splitAt, y, width - splitAt, height, depth + 1, maxDepth, totalArea, tiles);
+        return;
+      }
+    }
+
+    if (!splitHorizontal && height >= 3) {
+      // Split horizontally (top/bottom)
+      const minSplit = Math.max(1, Math.floor(height * 0.15));
+      const maxSplit = Math.min(height - 1, Math.ceil(height * 0.85));
+
+      if (minSplit < maxSplit) {
+        const splitAt = rng.nextInt(minSplit, maxSplit);
+        subdivide(rng, x, y, width, splitAt, depth + 1, maxDepth, totalArea, tiles);
+        subdivide(rng, x, y + splitAt, width, height - splitAt, depth + 1, maxDepth, totalArea, tiles);
+        return;
+      }
+    }
+
+    // Couldn't split - create tile
+    tiles.push({
+      id: `tile-${tiles.length}`,
+      color: pickColor(rng, areaRatio, tiles.length),
+      x, y, width, height,
+      gridColumn: `${x + 1} / ${x + width + 1}`,
+      gridRow: `${y + 1} / ${y + height + 1}`,
+    });
+  }
+
+  // Ensure at least one of each primary color exists
+  function ensurePrimaryColors(tiles, rng) {
+    const colors = { red: 0, blue: 0, yellow: 0 };
+    const whiteTiles = [];
+
+    for (const tile of tiles) {
+      if (tile.color in colors) colors[tile.color]++;
+      if (tile.color === 'white') {
+        whiteTiles.push(tile);
+      }
+    }
+
+    // Sort white tiles by area (largest first)
+    whiteTiles.sort((a, b) => (b.width * b.height) - (a.width * a.height));
+
+    // Assign missing primary colors to large white tiles
+    const primaries = ['red', 'blue', 'yellow'];
+    for (const primary of primaries) {
+      if (colors[primary] === 0 && whiteTiles.length > 0) {
+        const tile = whiteTiles.shift();
+        tile.color = primary;
+      }
+    }
+  }
+
+  // Main generator function
+  function generateMondrian(cols, rows, seed) {
+    const rng = new SeededRandom(seed);
+    const tiles = [];
+    const totalArea = cols * rows;
+    // More depth = more complexity
+    const maxDepth = 8;
+
+    subdivide(rng, 0, 0, cols, rows, 0, maxDepth, totalArea, tiles);
+    ensurePrimaryColors(tiles, rng);
+
+    return { cols, rows, tiles };
+  }
+
+  // Simpler mobile version
+  function generateMobileMondrian(size, seed) {
+    const rng = new SeededRandom(seed);
+    const tiles = [];
+    const totalArea = size * size;
+    const maxDepth = 5;
+
+    subdivide(rng, 0, 0, size, size, 0, maxDepth, totalArea, tiles);
+    ensurePrimaryColors(tiles, rng);
+
+    return { cols: size, rows: size, tiles };
+  }
+
+  // =============================================
+  // UI FUNCTIONS
+  // =============================================
+
+  function renderGrid(container, tiles, cols, rows) {
+    container.style.setProperty('--cols', cols);
+    container.style.setProperty('--rows', rows);
+    container.innerHTML = tiles.map(tile =>
+      `<div class="preview-tile preview-tile--${tile.color}" style="grid-column: ${tile.gridColumn}; grid-row: ${tile.gridRow};"></div>`
+    ).join('');
+  }
+
+  function generateConfigCode(tiles) {
+    return tiles.map(tile =>
+      `  {\n    id: "${tile.id}",\n    color: "${tile.color}",\n    gridColumn: "${tile.gridColumn}",\n    gridRow: "${tile.gridRow}",\n  },`
+    ).join('\n');
+  }
+
+  function regenerate() {
+    const seed = Math.floor(Math.random() * 1000000);
+
+    const desktopComp = generateMondrian(24, 16, seed);
+    const mobileComp = generateMobileMondrian(12, seed);
+
+    const desktopGrid = document.getElementById('desktop-grid');
+    const mobileGrid = document.getElementById('mobile-grid');
+    const configCode = document.querySelector('#config-code code');
+
+    if (desktopGrid) {
+      renderGrid(desktopGrid, desktopComp.tiles, desktopComp.cols, desktopComp.rows);
+    }
+    if (mobileGrid) {
+      renderGrid(mobileGrid, mobileComp.tiles, mobileComp.cols, mobileComp.rows);
+    }
+    if (configCode) {
+      configCode.textContent = generateConfigCode(desktopComp.tiles);
+    }
+  }
+
+  function copyConfig() {
+    const configCode = document.querySelector('#config-code code');
+    if (configCode) {
+      navigator.clipboard.writeText(configCode.textContent || '');
+      const btn = document.getElementById('copy-config');
+      if (btn) {
+        const original = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = original; }, 2000);
+      }
+    }
+  }
+
+  // Initialize on page load
+  document.addEventListener('DOMContentLoaded', () => {
+    regenerate(); // Generate initial composition
+    document.getElementById('regenerate')?.addEventListener('click', regenerate);
+    document.getElementById('copy-config')?.addEventListener('click', copyConfig);
+  });
+</script>
+
+<style>
+  .generator-page {
+    min-height: 100vh;
+    padding: var(--space-8);
+    background-color: var(--mondrian-white);
+    color: var(--mondrian-black);
+  }
+
+  .generator-header {
+    text-align: center;
+    margin-bottom: var(--space-8);
+  }
+
+  .generator-header h1 {
+    font-family: var(--font-heading);
+    font-size: var(--text-4xl);
+    margin-bottom: var(--space-2);
+  }
+
+  .generator-header p {
+    color: var(--mondrian-gray);
+    margin: 0;
+  }
+
+  .generator-controls {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-8);
+  }
+
+  .btn-regenerate {
+    background-color: var(--mondrian-red);
+    color: var(--mondrian-white);
+    border: none;
+    padding: var(--space-4) var(--space-8);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  .btn-regenerate:hover {
+    transform: scale(1.05);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .btn-secondary {
+    background-color: var(--mondrian-blue);
+    color: var(--mondrian-white);
+    border: none;
+    padding: var(--space-4) var(--space-8);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  .btn-secondary:hover {
+    transform: scale(1.05);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .preview-container {
+    display: flex;
+    gap: var(--space-8);
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: var(--space-8);
+  }
+
+  .preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .preview__label {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    margin-bottom: var(--space-4);
+    color: var(--mondrian-gray);
+  }
+
+  .mondrian-preview {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 24), 1fr);
+    grid-template-rows: repeat(var(--rows, 16), 1fr);
+    gap: 4px;
+    background-color: var(--mondrian-grid);
+    padding: 4px;
+    width: 600px;
+    aspect-ratio: 1.5;
+    max-width: 100%;
+  }
+
+  .mondrian-preview--mobile {
+    width: 300px;
+    aspect-ratio: 1;
+  }
+
+  .preview-tile {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .preview-tile--red { background-color: var(--mondrian-red); }
+  .preview-tile--blue { background-color: var(--mondrian-blue); }
+  .preview-tile--yellow { background-color: var(--mondrian-yellow); }
+  .preview-tile--white { background-color: var(--mondrian-white); }
+  .preview-tile--black { background-color: var(--mondrian-black); }
+
+  .config-output {
+    max-width: 800px;
+    margin: 0 auto var(--space-8);
+  }
+
+  .config-output h2 {
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    margin-bottom: var(--space-4);
+    text-align: center;
+  }
+
+  .config-output pre {
+    background-color: var(--mondrian-black);
+    color: var(--mondrian-white);
+    padding: var(--space-4);
+    border-radius: 4px;
+    overflow-x: auto;
+    font-size: var(--text-sm);
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
+  .back-link {
+    display: block;
+    text-align: center;
+    font-family: var(--font-heading);
+    color: var(--mondrian-blue);
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 768px) {
+    .generator-page {
+      padding: var(--space-4);
+    }
+
+    .preview-container {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .mondrian-preview {
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .mondrian-preview--mobile {
+      max-width: 250px;
+    }
+  }
+</style>

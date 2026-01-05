@@ -1,0 +1,192 @@
+---
+/**
+ * MondrianGrid Component
+ *
+ * Renders the complete Mondrian grid composition.
+ * - Desktop: Full 24x16 grid matching the reference image
+ * - Mobile: Vertical stack of navigation tiles
+ */
+
+import Tile from './Tile.astro';
+import { mondrianTiles, getNavigationTiles } from '../data/tiles';
+
+// Get navigation tiles for mobile view
+const navTiles = getNavigationTiles();
+---
+
+<!-- Desktop: Full Mondrian Grid -->
+<nav class="mondrian-grid" aria-label="Main navigation">
+  <h1 class="sr-only">Mondrian - Personal Website</h1>
+
+  {mondrianTiles.map(tile => (
+    <Tile {...tile} />
+  ))}
+</nav>
+
+<!-- Mobile: Vertical Navigation Stack -->
+<nav class="mobile-nav" aria-label="Mobile navigation">
+  <h1 class="mobile-nav__title">Mondrian</h1>
+
+  {navTiles.length > 0 ? (
+    <div class="mobile-nav__tiles">
+      {navTiles.map(tile => (
+        <a
+          href={tile.href}
+          class={`mobile-nav__item mobile-nav__item--${tile.color}`}
+          {...(tile.isExternal && { target: '_blank', rel: 'noopener noreferrer' })}
+        >
+          {tile.label}
+          {tile.isExternal && <span class="mobile-nav__external">↗</span>}
+        </a>
+      ))}
+    </div>
+  ) : (
+    <p class="mobile-nav__empty">
+      Configure navigation tiles in<br />
+      <code>src/data/tiles.ts</code>
+    </p>
+  )}
+</nav>
+
+<style>
+  /* ============================================
+   * DESKTOP: Mondrian Grid
+   * ============================================ */
+  .mondrian-grid {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    grid-template-rows: repeat(16, 1fr);
+    gap: var(--grid-gap);
+    width: 100vw;
+    height: 100vh;
+    padding: var(--grid-gap);
+    background-color: var(--mondrian-grid);  /* Grayer than black fills */
+    overflow: hidden;
+  }
+
+  /* ============================================
+   * MOBILE: Vertical Navigation
+   * ============================================ */
+  .mobile-nav {
+    display: none;
+  }
+
+  @media (max-width: 768px) {
+    .mondrian-grid {
+      display: none;
+    }
+
+    .mobile-nav {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: var(--space-6);
+      gap: var(--space-4);
+      background-color: var(--mondrian-grid);  /* Grayer than black fills */
+    }
+
+    .mobile-nav__title {
+      font-family: var(--font-heading);
+      font-size: var(--text-3xl);
+      font-weight: 700;
+      color: var(--mondrian-white);
+      text-align: center;
+      margin-bottom: var(--space-4);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .mobile-nav__tiles {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      flex: 1;
+    }
+
+    .mobile-nav__item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-6) var(--space-4);
+      font-family: var(--font-heading);
+      font-size: var(--text-xl);
+      font-weight: 700;
+      text-transform: uppercase;
+      text-decoration: none;
+      letter-spacing: 0.08em;
+      border-radius: 0;
+      transition:
+        transform var(--transition-fast),
+        box-shadow var(--transition-fast);
+    }
+
+    .mobile-nav__item--red {
+      background-color: var(--mondrian-red);
+      color: var(--mondrian-white);
+    }
+    .mobile-nav__item--blue {
+      background-color: var(--mondrian-blue);
+      color: var(--mondrian-white);
+    }
+    .mobile-nav__item--yellow {
+      background-color: var(--mondrian-yellow);
+      color: var(--mondrian-black);
+    }
+    .mobile-nav__item--black {
+      background-color: var(--mondrian-black);
+      color: var(--mondrian-white);
+      border: 2px solid var(--mondrian-gray);
+    }
+    .mobile-nav__item--white {
+      background-color: var(--mondrian-white);
+      color: var(--mondrian-black);
+    }
+
+    .mobile-nav__item:hover,
+    .mobile-nav__item:focus {
+      transform: scale(1.02);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .mobile-nav__item:focus-visible {
+      outline: 3px solid var(--mondrian-white);
+      outline-offset: 2px;
+    }
+
+    .mobile-nav__item--yellow:focus-visible,
+    .mobile-nav__item--white:focus-visible {
+      outline-color: var(--mondrian-black);
+    }
+
+    .mobile-nav__external {
+      margin-left: var(--space-2);
+      font-size: 0.8em;
+      opacity: 0.8;
+    }
+
+    .mobile-nav__empty {
+      color: var(--mondrian-white);
+      text-align: center;
+      opacity: 0.7;
+      line-height: 1.8;
+    }
+
+    .mobile-nav__empty code {
+      font-family: var(--font-mono);
+      background: var(--mondrian-gray);
+      padding: 0.2em 0.5em;
+      font-size: 0.9em;
+    }
+  }
+
+  /* ============================================
+   * TABLET: Adjusted grid (optional enhancement)
+   * ============================================ */
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .mondrian-grid {
+      /* Keep full grid but adjust gap for tablets */
+      gap: calc(var(--grid-gap) * 0.75);
+      padding: calc(var(--grid-gap) * 0.75);
+    }
+  }
+</style>

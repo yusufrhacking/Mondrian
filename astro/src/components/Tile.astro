@@ -1,0 +1,188 @@
+---
+/**
+ * Tile Component
+ *
+ * Renders a single tile in the Mondrian grid.
+ * Renders as <a> if href is provided, otherwise <div>.
+ */
+
+import type { TileColor } from '../data/tiles';
+
+interface Props {
+  id: string;
+  color: TileColor;
+  gridColumn: string;
+  gridRow: string;
+  href?: string;
+  label?: string;
+  ariaLabel?: string;
+  isExternal?: boolean;
+}
+
+const {
+  id,
+  color,
+  gridColumn,
+  gridRow,
+  href,
+  label,
+  ariaLabel,
+  isExternal = false,
+} = Astro.props;
+
+const isInteractive = !!href;
+
+// Determine text color based on background
+const textColorClass = ['red', 'blue', 'black'].includes(color)
+  ? 'tile--text-light'
+  : 'tile--text-dark';
+
+// Build class list
+const classes = [
+  'tile',
+  `tile--${color}`,
+  isInteractive && 'tile--interactive',
+  textColorClass,
+].filter(Boolean).join(' ');
+
+// Build inline styles for grid positioning
+const style = `grid-column: ${gridColumn}; grid-row: ${gridRow};`;
+
+// Accessibility: decorative tiles should be hidden from AT
+const a11yProps = isInteractive
+  ? { 'aria-label': ariaLabel || label }
+  : { role: 'presentation', 'aria-hidden': 'true' };
+
+// External link props
+const externalProps = isExternal
+  ? { target: '_blank', rel: 'noopener noreferrer' }
+  : {};
+---
+
+{isInteractive ? (
+  <a
+    href={href}
+    class={classes}
+    style={style}
+    data-tile-id={id}
+    transition:name={`tile-${id}`}
+    {...a11yProps}
+    {...externalProps}
+  >
+    {label && (
+      <span class="tile__label">
+        {label}
+        {isExternal && <span class="tile__external-icon" aria-hidden="true">↗</span>}
+      </span>
+    )}
+  </a>
+) : (
+  <div
+    class={classes}
+    style={style}
+    data-tile-id={id}
+    {...a11yProps}
+  />
+)}
+
+<style>
+  .tile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    transition:
+      transform var(--transition-fast),
+      box-shadow var(--transition-fast),
+      background-color var(--transition-fast);
+    z-index: var(--z-tile);
+  }
+
+  /* Color classes */
+  .tile--red { background-color: var(--mondrian-red); }
+  .tile--blue { background-color: var(--mondrian-blue); }
+  .tile--yellow { background-color: var(--mondrian-yellow); }
+  .tile--white { background-color: var(--mondrian-white); }
+  .tile--black { background-color: var(--mondrian-black); }
+
+  /* Text color classes */
+  .tile--text-light .tile__label { color: var(--mondrian-white); }
+  .tile--text-dark .tile__label { color: var(--mondrian-black); }
+
+  /* Interactive tiles (links) */
+  .tile--interactive {
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .tile--interactive:hover {
+    z-index: var(--z-tile-hover);
+    transform: scale(1.03);
+    box-shadow: var(--shadow-hover);
+  }
+
+  /* Hover color brightening */
+  .tile--interactive.tile--red:hover {
+    background-color: var(--mondrian-red-hover);
+  }
+  .tile--interactive.tile--blue:hover {
+    background-color: var(--mondrian-blue-hover);
+  }
+  .tile--interactive.tile--yellow:hover {
+    background-color: var(--mondrian-yellow-hover);
+  }
+  .tile--interactive.tile--black:hover {
+    background-color: #333;
+  }
+  .tile--interactive.tile--white:hover {
+    background-color: #fff;
+  }
+
+  /* Focus states for keyboard navigation */
+  .tile--interactive:focus-visible {
+    outline: none;
+    z-index: var(--z-tile-hover);
+  }
+
+  .tile--interactive:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 3px solid var(--mondrian-white);
+    pointer-events: none;
+  }
+
+  .tile--interactive.tile--yellow:focus-visible::after,
+  .tile--interactive.tile--white:focus-visible::after {
+    border-color: var(--mondrian-black);
+  }
+
+  /* Label styles */
+  .tile__label {
+    font-family: var(--font-heading);
+    font-size: clamp(0.875rem, 2.5vw, 1.75rem);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-align: center;
+    padding: var(--space-2);
+    transition: transform var(--transition-fast);
+    user-select: none;
+  }
+
+  .tile--interactive:hover .tile__label {
+    transform: scale(1.05);
+  }
+
+  /* External link icon */
+  .tile__external-icon {
+    display: inline-block;
+    font-size: 0.7em;
+    margin-left: 0.3em;
+    vertical-align: super;
+    opacity: 0.8;
+  }
+</style>
